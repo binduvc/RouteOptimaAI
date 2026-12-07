@@ -1,0 +1,14 @@
+{
+    "start": "A",
+    "destination": "E",
+    "route": [
+        "A",
+        "C",
+        "B",
+        "D",
+        "E"
+    ],
+    "total_cost": 10.5,
+    "algorithm": "Dijkstra",
+    "status": "Route Calculated"
+}

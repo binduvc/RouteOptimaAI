@@ -1,0 +1,25 @@
+
+{
+    "roads": [
+        {
+            "road_id": "A-B",
+            "vehicle_count": 45,
+            "density": "HIGH"
+        },
+        {
+            "road_id": "A-C",
+            "vehicle_count": 10,
+            "density": "HIGH"
+        },
+        {
+            "road_id": "B-D",
+            "vehicle_count": 15,
+            "density": "LOW"
+        },
+        {
+            "road_id": "C-D",
+            "vehicle_count": 30,
+            "density": "HIGH"
+        }
+    ]
+}

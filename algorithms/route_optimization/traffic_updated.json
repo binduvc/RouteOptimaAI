@@ -1,0 +1,11 @@
+
+{
+    "roads": [
+        {"road_id": "A-B", "distance": 4, "density": "HIGH"},
+        {"road_id": "A-C", "distance": 2, "density": "LOW"},
+        {"road_id": "B-C", "distance": 1, "density": "MEDIUM"},
+        {"road_id": "B-D", "distance": 5, "density": "HIGH"},
+        {"road_id": "C-D", "distance": 8, "density": "LOW"},
+        {"road_id": "D-E", "distance": 2, "density": "LOW"}
+    ]
+}

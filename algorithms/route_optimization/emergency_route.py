@@ -8,7 +8,7 @@ traffic_cost = {
     "HIGH": 3
 }
 
-# Road network with distance and traffic
+# Road network with distance and traffic density
 graph = {
     'A': {'B': (4, 'HIGH'), 'C': (2, 'LOW')},
     'B': {'A': (4, 'HIGH'), 'C': (1, 'MEDIUM'),
@@ -23,11 +23,14 @@ graph = {
 
 def emergency_route(graph, start, destination):
 
+    # Validate locations
+    if start not in graph or destination not in graph:
+        raise ValueError("Invalid starting location or destination")
+
     distances = {node: float('inf') for node in graph}
     previous = {node: None for node in graph}
 
     distances[start] = 0
-
     queue = [(0, start)]
 
     while queue:
@@ -42,6 +45,9 @@ def emergency_route(graph, start, destination):
 
         for neighbour, (distance, traffic) in graph[current_node].items():
 
+            if traffic not in traffic_cost:
+                raise ValueError(f"Invalid traffic density: {traffic}")
+
             # Calculate traffic-adjusted cost
             cost = distance * traffic_cost[traffic]
 
@@ -54,11 +60,12 @@ def emergency_route(graph, start, destination):
 
                 heapq.heappush(queue, (new_cost, neighbour))
 
-    # Reconstruct emergency route
+    # Check route availability
     if distances[destination] == float('inf'):
         print("No emergency route available!")
-        return
+        return None
 
+    # Reconstruct route
     path = []
     current = destination
 
@@ -68,6 +75,27 @@ def emergency_route(graph, start, destination):
 
     path.reverse()
 
+    # Prepare emergency priority request
+    priority_request = {
+        "vehicle_type": "Ambulance",
+        "priority": "HIGH",
+        "route": path,
+        "requested_intersections": path[1:-1],
+        "status": "PENDING"
+    }
+
+    # Prepare route result
+    result = {
+        "start": start,
+        "destination": destination,
+        "route": path,
+        "total_cost": distances[destination],
+        "algorithm": "Dijkstra",
+        "vehicle_type": "Ambulance",
+        "priority_request": priority_request
+    }
+
+    # Display result
     print("\n===== EMERGENCY RESPONSE =====")
     print("Vehicle Type: Ambulance")
     print("Priority: HIGH")
@@ -75,8 +103,11 @@ def emergency_route(graph, start, destination):
     print("Destination:", destination)
     print("Optimized Emergency Route:", " -> ".join(path))
     print("Traffic-Adjusted Cost:", distances[destination])
-    print("Emergency Signal Priority: REQUESTED")
+    print("Signal Priority Request:", priority_request["status"])
+    print("Requested Intersections:", priority_request["requested_intersections"])
+
+    return result
 
 
 # Execute emergency route
-emergency_route(graph, 'A', 'E')
+emergency_result = emergency_route(graph, 'A', 'E')

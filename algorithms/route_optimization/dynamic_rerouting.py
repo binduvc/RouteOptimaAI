@@ -1,5 +1,7 @@
 
+import json
 import heapq
+from pathlib import Path
 
 # Traffic cost values
 traffic_cost = {
@@ -8,8 +10,46 @@ traffic_cost = {
     "HIGH": 3
 }
 
-# Function to calculate the best route
+
+# Function to read traffic data from JSON
+def load_traffic_data(filename):
+
+    with open(filename, "r") as file:
+        data = json.load(file)
+
+    return data["roads"]
+
+
+# Function to create road network
+def create_graph(roads):
+
+    graph = {}
+
+    for road in roads:
+
+        road_id = road["road_id"]
+        start, end = road_id.split("-")
+
+        distance = road["distance"]
+        traffic = road["density"].upper()
+
+        if traffic not in traffic_cost:
+            raise ValueError(f"Invalid traffic density: {traffic}")
+
+        graph.setdefault(start, {})
+        graph.setdefault(end, {})
+
+        graph[start][end] = (distance, traffic)
+        graph[end][start] = (distance, traffic)
+
+    return graph
+
+
+# Function to calculate best route
 def find_route(graph, start, destination):
+
+    if start not in graph or destination not in graph:
+        return None, float("inf")
 
     distances = {node: float("inf") for node in graph}
     previous = {}
@@ -18,6 +58,7 @@ def find_route(graph, start, destination):
     priority_queue = [(0, start)]
 
     while priority_queue:
+
         current_cost, current_node = heapq.heappop(priority_queue)
 
         if current_cost > distances[current_node]:
@@ -33,6 +74,7 @@ def find_route(graph, start, destination):
             )
 
             if new_cost < distances[neighbor]:
+
                 distances[neighbor] = new_cost
                 previous[neighbor] = current_node
 
@@ -58,52 +100,58 @@ def find_route(graph, start, destination):
     return path, distances[destination]
 
 
-# Initial traffic conditions
-initial_graph = {
-    'A': {'B': (4, 'LOW'), 'C': (2, 'LOW')},
-    'B': {'A': (4, 'LOW'), 'C': (1, 'MEDIUM'), 'D': (5, 'LOW')},
-    'C': {'A': (2, 'LOW'), 'B': (1, 'MEDIUM'), 'D': (8, 'HIGH')},
-    'D': {'B': (5, 'LOW'), 'C': (8, 'HIGH'), 'E': (2, 'LOW')},
-    'E': {'D': (2, 'LOW')}
-}
+# Main program
+folder = Path(__file__).parent
 
-# Updated traffic conditions
+initial_file = folder / "traffic_initial.json"
+updated_file = folder / "traffic_updated.json"
 
-updated_graph = {
-    'A': {'B': (4, 'HIGH'), 'C': (2, 'LOW')},
-    'B': {'A': (4, 'HIGH'), 'C': (1, 'MEDIUM'), 'D': (5, 'HIGH')},
-    'C': {'A': (2, 'LOW'), 'B': (1, 'MEDIUM'), 'D': (8, 'LOW')},
-    'D': {'B': (5, 'HIGH'), 'C': (8, 'LOW'), 'E': (2, 'LOW')},
-    'E': {'D': (2, 'LOW')}
-}
+start = "A"
+destination = "E"
 
+# Read initial traffic
+initial_roads = load_traffic_data(initial_file)
+initial_graph = create_graph(initial_roads)
 
-start = 'A'
-destination = 'E'
-
-# Calculate initial route
 old_route, old_cost = find_route(
     initial_graph, start, destination
 )
 
 print("===== INITIAL ROUTE =====")
-print("Route:", " -> ".join(old_route))
-print("Traffic Cost:", old_cost)
 
-# Calculate route after traffic update
+if old_route:
+    print("Route:", " -> ".join(old_route))
+    print("Traffic Cost:", old_cost)
+else:
+    print("No route available!")
+
+
+# Read updated traffic
+updated_roads = load_traffic_data(updated_file)
+updated_graph = create_graph(updated_roads)
+
 new_route, new_cost = find_route(
     updated_graph, start, destination
 )
 
 print("\n===== AFTER TRAFFIC UPDATE =====")
-print("New Route:", " -> ".join(new_route))
-print("Traffic Cost:", new_cost)
+
+if new_route:
+    print("New Route:", " -> ".join(new_route))
+    print("Traffic Cost:", new_cost)
+else:
+    print("No route available!")
+
 
 # Compare routes
 print("\n===== DYNAMIC REROUTING RESULT =====")
 
 if old_route != new_route:
-    print("Traffic changed. New route calculated!")
-    print("Updated Route:", " -> ".join(new_route))
+
+    print("Traffic changed. Route recalculated!")
+
+    if new_route:
+        print("Updated Route:", " -> ".join(new_route))
+
 else:
-    print("Traffic changed, but the best route remains the same.")
+    print("Best route remains the same.")

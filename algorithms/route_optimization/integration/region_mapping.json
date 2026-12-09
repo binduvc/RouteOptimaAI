@@ -1,0 +1,8 @@
+{
+    "region_to_road": {
+        "ROAD 1": "A-B",
+        "ROAD 2": "A-C",
+        "ROAD 3": "B-D",
+        "ROAD 4": "C-D"
+    }
+}

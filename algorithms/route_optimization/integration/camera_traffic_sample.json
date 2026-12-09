@@ -1,0 +1,24 @@
+{
+    "camera_regions": [
+        {
+            "region_id": "ROAD 1",
+            "vehicle_count": 2,
+            "density": "HIGH"
+        },
+        {
+            "region_id": "ROAD 2",
+            "vehicle_count": 15,
+            "density": "LOW"
+        },
+        {
+            "region_id": "ROAD 3",
+            "vehicle_count": 4,
+            "density": "HIGH"
+        },
+        {
+            "region_id": "ROAD 4",
+            "vehicle_count": 3,
+            "density": "LOW"
+        }
+    ]
+}

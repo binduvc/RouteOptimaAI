@@ -21,13 +21,13 @@ graph = {
 }
 
 
-def delivery_route(graph, start, destination):
+# Find shortest traffic-adjusted path
+def shortest_path(graph, start, destination):
 
     distances = {node: float('inf') for node in graph}
     previous = {node: None for node in graph}
 
     distances[start] = 0
-
     queue = [(0, start)]
 
     while queue:
@@ -42,9 +42,7 @@ def delivery_route(graph, start, destination):
 
         for neighbour, (distance, traffic) in graph[current_node].items():
 
-            # Calculate traffic-adjusted cost
             cost = distance * traffic_cost[traffic]
-
             new_cost = current_cost + cost
 
             if new_cost < distances[neighbour]:
@@ -52,15 +50,10 @@ def delivery_route(graph, start, destination):
                 distances[neighbour] = new_cost
                 previous[neighbour] = current_node
 
-                heapq.heappush(
-                    queue,
-                    (new_cost, neighbour)
-                )
+                heapq.heappush(queue, (new_cost, neighbour))
 
-    # Reconstruct delivery route
     if distances[destination] == float('inf'):
-        print("No delivery route available!")
-        return
+        return None, float('inf')
 
     path = []
     current = destination
@@ -71,14 +64,93 @@ def delivery_route(graph, start, destination):
 
     path.reverse()
 
+    return path, distances[destination]
+
+
+# Multi-stop delivery optimization
+def delivery_route(graph, start, delivery_stops):
+
+    if start not in graph:
+        raise ValueError("Invalid starting location")
+
+    if not delivery_stops:
+        raise ValueError("No delivery stops provided")
+
+    if any(stop not in graph for stop in delivery_stops):
+        raise ValueError("Invalid delivery location")
+
+    if start in delivery_stops:
+        raise ValueError("Starting location cannot be a delivery stop")
+
+    if len(delivery_stops) != len(set(delivery_stops)):
+        raise ValueError("Duplicate delivery locations found")
+
+    remaining_stops = list(delivery_stops)
+
+    current_location = start
+    complete_route = [start]
+    total_cost = 0
+
+    delivery_order = []
+
+    # Visit the nearest remaining delivery stop
+    while remaining_stops:
+
+        best_stop = None
+        best_path = None
+        best_cost = float('inf')
+
+        for stop in remaining_stops:
+
+            path, cost = shortest_path(
+                graph, current_location, stop
+            )
+
+            if cost < best_cost:
+                best_stop = stop
+                best_path = path
+                best_cost = cost
+
+        if best_stop is None or best_path is None:
+            print("No complete delivery route available!")
+            return None
+
+        # Add the selected path
+        complete_route.extend(best_path[1:])
+        total_cost += best_cost
+
+        delivery_order.append(best_stop)
+
+        print("Delivered package at:", best_stop)
+
+        current_location = best_stop
+        remaining_stops.remove(best_stop)
+
+    result = {
+        "vehicle_type": "Delivery Vehicle",
+        "start": start,
+        "delivery_order": delivery_order,
+        "route": complete_route,
+        "total_cost": total_cost,
+        "algorithm": "Dijkstra + Nearest Next Stop",
+        "status": "ALL DELIVERIES COMPLETED"
+    }
+
     print("\n===== LOGISTICS MANAGEMENT =====")
     print("Vehicle Type: Delivery Vehicle")
     print("Starting Location:", start)
-    print("Delivery Destination:", destination)
-    print("Optimized Delivery Route:", " -> ".join(path))
-    print("Traffic-Adjusted Cost:", distances[destination])
-    print("Delivery Status: Route Calculated")
+    print("Delivery Order:", " -> ".join(delivery_order))
+    print("Optimized Delivery Route:", " -> ".join(complete_route))
+    print("Traffic-Adjusted Total Cost:", total_cost)
+    print("Total Delivery Stops:", len(delivery_order))
+    print("Delivery Status:", result["status"])
+
+    return result
 
 
-# Execute delivery route
-delivery_route(graph, 'A', 'E')
+# Execute multi-stop delivery
+delivery_result = delivery_route(
+    graph,
+    'A',
+    ['B', 'D', 'E']
+)

@@ -2,7 +2,7 @@
 import json
 
 # Read traffic information from JSON file
-with open("traffic_input.json", "r") as file:
+with open("algorithms/route_optimization/traffic_input.json", "r") as file:
     traffic_data = json.load(file)
 
 print("===== ROUTE OPTIMA TRAFFIC INPUT =====")

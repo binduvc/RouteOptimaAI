@@ -5,8 +5,8 @@ from pathlib import Path
 folder = Path(__file__).parent
 
 # Read camera traffic data
-with open(folder / "camera_traffic_sample.json", "r") as file:
-    camera_data = json.load(file)
+with open(folder / "camera_traffic_live.json", "r") as file:
+     camera_data = json.load(file)
 
 # Read camera-to-road mapping
 with open(folder / "region_mapping.json", "r") as file:

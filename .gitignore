@@ -225,3 +225,12 @@ __marimo__/
 yolo26n.pt
 .venv312/
 
+# Route Optima runtime data
+algorithms/route_optimization/integration/camera_traffic_live.json
+algorithms/route_optimization/integration/ai_traffic_output.json
+route_output.json
+gitignore_backup.txt
+
+print("Last saved traffic data:")
+print(OUTPUT_FILE)
+

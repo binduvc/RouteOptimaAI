@@ -12,7 +12,7 @@ model = YOLO("yolo26n.pt")
 VEHICLE_CLASSES = [2, 3, 5, 7]
 
 
-# Traffic density classification
+# Classify traffic density
 def classify_density(vehicle_count):
     if vehicle_count <= 5:
         return "LOW"
@@ -22,7 +22,7 @@ def classify_density(vehicle_count):
         return "HIGH"
 
 
-# Save live camera data for Route Optima
+# Project output path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 OUTPUT_FILE = (
@@ -34,10 +34,13 @@ OUTPUT_FILE = (
 )
 
 
+# Save detected traffic data
 def save_traffic_data(road_counts):
+
     camera_regions = []
 
     for road_name, count in road_counts.items():
+
         camera_regions.append({
             "region_id": road_name,
             "vehicle_count": count,
@@ -45,13 +48,19 @@ def save_traffic_data(road_counts):
         })
 
     data = {
-        "camera_regions": camera_regions
+        "camera_regions": camera_regions,
+        "timestamp": time.time()
     }
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(OUTPUT_FILE, "w") as file:
+    # Atomic JSON update
+    temp_file = OUTPUT_FILE.with_suffix(".tmp")
+
+    with open(temp_file, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=4)
+
+    temp_file.replace(OUTPUT_FILE)
 
 
 # Open webcam
@@ -68,144 +77,150 @@ print("Press Q to stop camera monitoring.")
 last_save_time = 0
 last_waiting_message = 0
 
-while True:
-    success, frame = cap.read()
+try:
 
-    if not success:
-        print("Error: Could not read camera frame.")
-        break
+    while True:
 
-    height, width = frame.shape[:2]
+        success, frame = cap.read()
 
-    # Four camera regions
-    mid_x = width // 2
-    mid_y = height // 2
+        if not success:
+            print("Error: Could not read camera frame.")
+            break
 
-    regions = {
-        "ROAD 1": (0, 0, mid_x, mid_y),
-        "ROAD 2": (mid_x, 0, width, mid_y),
-        "ROAD 3": (0, mid_y, mid_x, height),
-        "ROAD 4": (mid_x, mid_y, width, height)
-    }
+        height, width = frame.shape[:2]
 
-    road_counts = {
-        "ROAD 1": 0,
-        "ROAD 2": 0,
-        "ROAD 3": 0,
-        "ROAD 4": 0
-    }
+        # Divide camera into four regions
+        mid_x = width // 2
+        mid_y = height // 2
 
-    # Run YOLO vehicle detection and tracking
-    results = model.track(
-        frame,
-        persist=True,
-        tracker="bytetrack.yaml",
-        imgsz=416,
-        conf=0.15,
-        device="cpu",
-        verbose=False
-    )
+        regions = {
+            "ROAD 1": (0, 0, mid_x, mid_y),
+            "ROAD 2": (mid_x, 0, width, mid_y),
+            "ROAD 3": (0, mid_y, mid_x, height),
+            "ROAD 4": (mid_x, mid_y, width, height)
+        }
 
-    result = results[0]
+        road_counts = {
+            "ROAD 1": 0,
+            "ROAD 2": 0,
+            "ROAD 3": 0,
+            "ROAD 4": 0
+        }
 
-    # Count vehicles in each region
-    if result.boxes is not None:
-        for box in result.boxes:
-            class_id = int(box.cls[0])
-
-            if class_id not in VEHICLE_CLASSES:
-                continue
-
-            x1, y1, x2, y2 = map(
-                int,
-                box.xyxy[0].tolist()
-            )
-
-            center_x = (x1 + x2) // 2
-            center_y = (y1 + y2) // 2
-
-            for road_name, (rx1, ry1, rx2, ry2) in regions.items():
-                if (
-                    rx1 <= center_x < rx2
-                    and ry1 <= center_y < ry2
-                ):
-                    road_counts[road_name] += 1
-                    break
-
-    # Draw vehicle detection boxes
-    annotated_frame = result.plot()
-
-    # Draw four regions and display counts
-    for road_name, (x1, y1, x2, y2) in regions.items():
-
-        count = road_counts[road_name]
-        density = classify_density(count)
-
-        cv2.rectangle(
-            annotated_frame,
-            (x1, y1),
-            (x2, y2),
-            (0, 255, 0),
-            2
+        # YOLO vehicle detection
+        results = model.track(
+            frame,
+            persist=True,
+            tracker="bytetrack.yaml",
+            imgsz=416,
+            conf=0.15,
+            device="cpu",
+            verbose=False
         )
 
-        cv2.putText(
-            annotated_frame,
-            f"{road_name}: {count} | {density}",
-            (x1 + 10, y1 + 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 255, 255),
-            2
-        )
+        result = results[0]
 
-    # Check vehicle detection
-    total_vehicles = sum(road_counts.values())
+        # Count detected vehicles
+        if result.boxes is not None:
 
-    current_time = time.time()
+            for box in result.boxes:
 
-    if total_vehicles == 0:
+                class_id = int(box.cls[0])
 
-        # Display waiting message every 2 seconds
-        if current_time - last_waiting_message >= 2:
-            print("Waiting for vehicle detection...")
-            last_waiting_message = current_time
+                if class_id not in VEHICLE_CLASSES:
+                    continue
 
-    else:
-
-        # Save and display traffic data once per second
-        if current_time - last_save_time >= 1:
-
-            save_traffic_data(road_counts)
-            last_save_time = current_time
-
-            print("\n===== LIVE TRAFFIC DATA =====")
-
-            for road_name, count in road_counts.items():
-                print(
-                    road_name,
-                    "| Vehicles:", count,
-                    "| Density:", classify_density(count)
+                x1, y1, x2, y2 = map(
+                    int,
+                    box.xyxy[0].tolist()
                 )
 
-            print("Traffic data saved successfully!\n")
+                center_x = (x1 + x2) // 2
+                center_y = (y1 + y2) // 2
 
-    # Display camera window
-    cv2.imshow(
-        "Route Optima AI - Four Road Monitoring",
-        annotated_frame
-    )
+                for road_name, (rx1, ry1, rx2, ry2) in regions.items():
 
-    # Press Q to stop
-    if cv2.waitKey(1) & 0xFF == ord("q"):
-        break
+                    if (
+                        rx1 <= center_x < rx2
+                        and ry1 <= center_y < ry2
+                    ):
+                        road_counts[road_name] += 1
+                        break
 
+        # Draw detection boxes
+        annotated_frame = result.plot()
 
-# Release resources
-# Keep the last successfully saved traffic data
-cap.release()
-cv2.destroyAllWindows()
+        # Draw road regions and counts
+        for road_name, (x1, y1, x2, y2) in regions.items():
 
-print("\nCamera monitoring stopped.")
-print("Last saved traffic data:")
-print(OUTPUT_FILE)
+            count = road_counts[road_name]
+            density = classify_density(count)
+
+            cv2.rectangle(
+                annotated_frame,
+                (x1, y1),
+                (x2, y2),
+                (0, 255, 0),
+                2
+            )
+
+            cv2.putText(
+                annotated_frame,
+                f"{road_name}: {count} | {density}",
+                (x1 + 10, y1 + 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 255, 255),
+                2
+            )
+
+        # Check vehicle detection
+        total_vehicles = sum(road_counts.values())
+
+        current_time = time.time()
+
+        if total_vehicles == 0:
+
+            if current_time - last_waiting_message >= 2:
+
+                print("Waiting for vehicle detection...")
+
+                last_waiting_message = current_time
+
+        else:
+
+            # Save traffic data once per second
+            if current_time - last_save_time >= 1:
+
+                save_traffic_data(road_counts)
+
+                last_save_time = current_time
+
+                print("\n===== LIVE TRAFFIC DATA =====")
+
+                for road_name, count in road_counts.items():
+
+                    print(
+                        road_name,
+                        "| Vehicles:", count,
+                        "| Density:", classify_density(count)
+                    )
+
+                print("Traffic data saved successfully!\n")
+
+        # Display camera
+        cv2.imshow(
+            "Route Optima AI - Four Road Monitoring",
+            annotated_frame
+        )
+
+        # Press Q to stop
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+finally:
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+    print("\nCamera monitoring stopped.")

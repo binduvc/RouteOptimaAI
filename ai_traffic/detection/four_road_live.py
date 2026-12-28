@@ -11,6 +11,7 @@ model = YOLO("yolo26n.pt")
 # Vehicle classes: car, motorcycle, bus, truck
 VEHICLE_CLASSES = [2, 3, 5, 7]
 
+
 # Traffic density classification
 def classify_density(vehicle_count):
     if vehicle_count <= 5:
@@ -31,6 +32,7 @@ OUTPUT_FILE = (
     / "integration"
     / "camera_traffic_live.json"
 )
+
 
 def save_traffic_data(road_counts):
     camera_regions = []
@@ -57,13 +59,14 @@ cap = cv2.VideoCapture(0)
 
 if not cap.isOpened():
     print("Error: Camera could not be opened.")
-    exit()
+    raise SystemExit
 
 print("===== ROUTE OPTIMA AI =====")
 print("Four Road Live Traffic Monitoring")
 print("Press Q to stop camera monitoring.")
 
 last_save_time = 0
+last_waiting_message = 0
 
 while True:
     success, frame = cap.read()
@@ -114,7 +117,8 @@ while True:
                 continue
 
             x1, y1, x2, y2 = map(
-                int, box.xyxy[0].tolist()
+                int,
+                box.xyxy[0].tolist()
             )
 
             center_x = (x1 + x2) // 2
@@ -155,23 +159,38 @@ while True:
             2
         )
 
-    # Save updated traffic data once per second
+    # Check vehicle detection
+    total_vehicles = sum(road_counts.values())
+
     current_time = time.time()
 
-    if current_time - last_save_time >= 1:
-        save_traffic_data(road_counts)
-        last_save_time = current_time
+    if total_vehicles == 0:
 
-        print("Live Traffic Data:")
-        for road_name, count in road_counts.items():
-            print(
-                road_name,
-                "| Vehicles:", count,
-                "| Density:", classify_density(count)
-            )
+        # Display waiting message every 2 seconds
+        if current_time - last_waiting_message >= 2:
+            print("Waiting for vehicle detection...")
+            last_waiting_message = current_time
 
-        print("Traffic data saved successfully!\n")
+    else:
 
+        # Save and display traffic data once per second
+        if current_time - last_save_time >= 1:
+
+            save_traffic_data(road_counts)
+            last_save_time = current_time
+
+            print("\n===== LIVE TRAFFIC DATA =====")
+
+            for road_name, count in road_counts.items():
+                print(
+                    road_name,
+                    "| Vehicles:", count,
+                    "| Density:", classify_density(count)
+                )
+
+            print("Traffic data saved successfully!\n")
+
+    # Display camera window
     cv2.imshow(
         "Route Optima AI - Four Road Monitoring",
         annotated_frame
@@ -183,10 +202,10 @@ while True:
 
 
 # Release resources
-save_traffic_data(road_counts)
+# Keep the last successfully saved traffic data
 cap.release()
 cv2.destroyAllWindows()
 
-print("Camera monitoring stopped.")
-print("Final traffic data saved to:")
+print("\nCamera monitoring stopped.")
+print("Last saved traffic data:")
 print(OUTPUT_FILE)
